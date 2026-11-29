@@ -13,7 +13,7 @@ function verify(build,assert){
  const b=label(fl('4'),asp('1'));eq(b.signalWord,'위험');eq(b.hazards.length,2);eq(b.precautions.disposal.length,1);eq(b.precautions.response.some(x=>x.code==='P370+P378'&&x.requiresWordingReview),true);
  eq(b.status,'requires_review');eq(b.pictogramsVisuallyVerified,false);
  eq(label(fl('1'),fl('2')).status,'invalid_input');
- eq(label(fl('3'),{endpoint:'carcinogenicity',category:'1A'}).unmapped.length,1);
+ eq(label(fl('3'),{endpoint:'flammableSolid',category:'1'}).unmapped.length,1);
  eq(label().status,'insufficient_data');
  eq(label({endpoint:'aspiration',category:2}).status,'invalid_input');
  return n;
