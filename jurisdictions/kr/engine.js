@@ -78,6 +78,6 @@ function createKoreanEngine() {
     if(ge(metrics.weightedPercent,10))return out('classified',ingredients.every(i=>i.eye==='2B')&&c===0?'2B':'2',metrics);
     return out('not_classified',null,metrics);
   }
-  return Object.freeze({ruleset,classifyFlammableLiquid,classifyAcuteATE,classifySkinAdditive:input=>additiveAssessment(input,'skin'),classifyEyeAdditive:input=>additiveAssessment(input,'eye')});
+  return Object.freeze({...require('./mixture')(ruleset),ruleset,classifyFlammableLiquid,classifyAcuteATE,classifySkinAdditive:input=>additiveAssessment(input,'skin'),classifyEyeAdditive:input=>additiveAssessment(input,'eye')});
 }
 module.exports = createKoreanEngine();
