@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mexico GHS mixture screening</title>
+<style>
+body{font:16px system-ui,sans-serif;margin:0;background:#f3f5f7;color:#17283a}main{max-width:1150px;margin:auto;padding:24px}section{background:white;border:1px solid #dce3e8;border-radius:10px;padding:18px;margin:16px 0}h1,h2{margin:0 0 12px}h2{font-size:1.2rem}p{line-height:1.5}.warning{background:#fff4d7;border-color:#e7c57b}table{border-collapse:collapse;width:100%}th,td{padding:8px;text-align:left;border-bottom:1px solid #dce3e8}input,select,button{font:inherit;padding:7px;border:1px solid #aebcc9;border-radius:5px;box-sizing:border-box}input[type=number]{width:100px}input[type=text]{width:150px}button{cursor:pointer;background:#e8eff5}button.primary{background:#175b74;color:white;border-color:#175b74}label{display:inline-block;margin:6px 12px 6px 0}.scroll{overflow-x:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}small{color:#485f71}a{color:#175b74}
+</style></head><body><main>
+<nav><a href="clp_mixture_calculator.html">EU CLP</a> · <a href="canada_whmis_calculator.html">Canada WHMIS</a> · Mexico GHS</nav>
+<h1>Mexico GHS — mixture screening pilot</h1>
+<p>NOM-018-STPS-2015 / NMX-R-019-SCFI-2011</p>
+<section class="warning"><strong>Limited pilot — not a complete classification, label or SDS.</strong><p>Only oral and dermal acute toxicity and numerical liquid flammability are currently assessed. Missing outcomes do not indicate safety. Category 5 candidates require evidence review.</p></section>
+<section><h2>Ingredients</h2><p>Enter actual weight percentages. Blank toxicity data means unknown. Select a negative status only when supported by evidence. You may enter less than 100%; the unentered balance is treated as unknown, not rescaled.</p>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Weight %</th><th>Oral evidence</th><th>Oral ATE (mg/kg)</th><th>Dermal evidence</th><th>Dermal ATE (mg/kg)</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><button id="add" type="button">+ Add ingredient</button> <span id="total" aria-live="polite"></span></p>
+<label><input id="other" type="checkbox"> Relevant whole-mixture or bridging evidence exists (hold ingredient acute candidates)</label>
+</section>
+<section><h2>Finished-product flammability</h2>
+<label>Physical state <select id="state"><option value="">Unknown</option><option value="liquid">Liquid</option><option value="solid">Solid</option><option value="gas">Gas</option></select></label>
+<label>Aerosol <select id="aerosol"><option value="">Unknown</option><option value="no">No</option><option value="yes">Yes</option></select></label>
+<label>Flash point °C <input id="fp" type="number" step="any"></label>
+<label>Initial boiling point °C <input id="bp" type="number" step="any"></label>
+<label><input id="fpEvidence" type="checkbox"> Supported finished-product flash point and applicable boiling-point data</label>
+</section>
+<button id="calculate" class="primary" type="button">Calculate provisional results</button>
+<section id="results" aria-live="polite"><h2>Results</h2><p>Enter a formulation to start.</p></section>
+<p><a href="docs/mexico_ghs_pilot.md">Sources, input contract and limitations</a></p>
+</main><script src="verification/mexico_engine.js"></script><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const options='<option value="">Unknown / ATE only</option><option value="negative">Supported negative evidence</option>'+[1,2,3,4,5].map(k=>'<option value="'+k+'">Category '+k+'</option>').join('');
+function row(){
+ const tr=document.createElement("tr");
+ tr.innerHTML='<td><input aria-label="Ingredient name" type="text"></td><td><input aria-label="Weight percent" type="number" min="0" max="100" step="any"></td><td><select aria-label="Oral evidence">'+options+'</select></td><td><input aria-label="Oral ATE" type="number" step="any"></td><td><select aria-label="Dermal evidence">'+options+'</select></td><td><input aria-label="Dermal ATE" type="number" step="any"></td><td><button type="button">Remove</button></td>';
+ tr.querySelector("button").onclick=()=>{tr.remove();updateTotal();};
+ tr.oninput=updateTotal;$("rows").append(tr);updateTotal();
+}
+function updateTotal(){const total=[...$("rows").rows].reduce((s,tr)=>s+Number(tr.querySelectorAll("input")[1].value||0),0);$("total").textContent="Entered total: "+total.toFixed(3)+"%";}
+function tox(sel,ate){const out={};if(sel==="negative")out.notAcute=true;else if(sel)out.category=Number(sel);if(ate!=="")out.ate=ate;return out;}
+function input(){
+ return {ingredients:[...$("rows").rows].map(tr=>{const a=tr.querySelectorAll("input"),b=tr.querySelectorAll("select");return {name:a[0].value,pct:a[1].value,acute:{oral:tox(b[0].value,a[2].value),dermal:tox(b[1].value,a[3].value)}};}),
+ otherEvidence:$("other").checked,product:{state:$("state").value,aerosol:$("aerosol").value===""?null:$("aerosol").value==="yes",flashPoint:$("fp").value,initialBoilingPoint:$("bp").value,flashPointEvidence:$("fpEvidence").checked}};
+}
+function append(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
+function calculate(){
+ const el=$("results");el.replaceChildren();append(el,"h2","Provisional results");
+ if(!window.MEXICO){append(el,"p","Mexico engine did not load.");return;}
+ const r=MEXICO.classify(input());
+ append(el,"p","Input status: "+(r.valid?"accepted for screening":"issues require correction")+". Entered: "+r.totalPct+"%; unentered: "+r.unenteredPct+"%.");
+ for(const i of r.issues)append(el,"p",i);
+ for(const o of r.outcomes)append(el,"p",o.id+" — Category "+o.category+" · "+o.code+" "+o.spanish+" · "+o.signal+" · "+(o.pictograms.join(", ")||"No pictogram for this outcome"));
+ if(!r.outcomes.length)append(el,"p","No provisional positive outcome produced; this is not a negative classification.");
+ for(const c of r.calculations){
+  append(el,"h3",c.route+" — "+c.status);
+  if("ate" in c)append(el,"p","ATE: "+(c.ate===null?"not calculable":Number(c.ate.toPrecision(8))+" "+c.unit)+"; unknown: "+c.unknownPct+"%; "+c.formula+"; numerator "+c.numerator+" / denominator "+c.denominator);
+  if(c.disclosureReview)append(el,"p","Unknown toxicity disclosure requires review.");
+  append(el,"p",c.ref);
+  for(const n of c.notes||[])append(el,"p",n);
+  for(const x of c.contributions||[])append(el,"p",x.ingredient+": "+x.pct+"% / "+x.ate+" = "+x.term+" ("+x.source+")");
+  for(const x of c.missing||[])append(el,"p",x.ingredient+": "+x.pct+"% unknown");
+ }
+ append(el,"h3","Not assessed");for(const n of r.notAssessed)append(el,"p",n);
+ for(const n of r.review)append(el,"p",n);
+}
+$("add").onclick=row;$("calculate").onclick=calculate;row();
+</script></body></html>
