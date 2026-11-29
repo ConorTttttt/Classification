@@ -9,6 +9,7 @@
   "use strict";
   const HEALTH=typeof module==="object"&&module.exports?require("./mexico_health.js"):globalThis.MEXICO_HEALTH;
   const ADVANCED=typeof module==="object"&&module.exports?require("./mexico_advanced_health.js"):globalThis.MEXICO_ADVANCED;
+  const ENV=typeof module==="object"&&module.exports?require("./mexico_environment.js"):globalThis.MEXICO_ENV;
   const PROFILE=Object.freeze({id:"MX-NOM018-2015-NMX019-2011-pilot",
     country:"Mexico", regulation:"NOM-018-STPS-2015", technicalBasis:"NMX-R-019-SCFI-2011",
     ghs:"NMX partially aligned with UN GHS Rev. 3 (2009); NOM partially aligned with Rev. 5",
@@ -35,7 +36,7 @@
   const NOT_ASSESSED=Object.freeze(["Inhalation Category 5, mixed inhalation forms, near-gas vapours and respiratory tract corrosion; Category 5 evidence beyond numeric estimates",
     "Skin corrosion subcategory assignment, eye Category 2B, pH/buffering and specific concentration limits; CMR subcategories and specific effect wording, STOT lower-threshold/Category 3 decisions, aspiration Category 2 expert review and separated layers",
     "All physical classes other than the limited flammable-liquid path",
-    "Environmental hazards (NMX Chapter 10), scope exclusions, transport classifications",
+    "Environmental raw chronic toxicity data and complex evidence (separate Chapter 10 assessment); scope exclusions, transport classifications",
     "Whole-mixture acute toxicity data, bridging, specific evidence, final label precedence, P-statements, complete SDS disclosure"]);
   const number=v=> (typeof v==="number" || typeof v==="string"&&v.trim()!=="") && Number.isFinite(Number(v))?Number(v):null;
   const entered=v=>v!==undefined&&v!==null&&v!=="";
@@ -162,7 +163,8 @@
     calculations.push(physical);
     for(const c of calculations)if(c.issues&&c.issues.length)issues.push(...c.issues);
     const outcomes=calculations.filter(c=>c.status==="provisional"&&c.category).map(c=>c.code?{id:c.route,category:c.category,code:c.code,spanish:c.spanish,signal:c.signal,pictograms:c.pictograms,status:c.status,labelStatus:c.labelStatus,additionalReview:c.additionalReview,ref:c.ref+"; NOM Appendix C"}:outcome(c));
-    return {profile:PROFILE,complete:false,valid:!issues.length,totalPct:total,
+    const environmental=ENV?ENV.calculate(input,valid):{enabled:input.environmental?.enabled===true,complete:false,outcomes:[],calculations:[],note:"Environmental module unavailable."};
+    return {profile:PROFILE,complete:false,valid:!issues.length,totalPct:total,environmental,
       unenteredPct:Math.max(0,100-total),issues,calculations,outcomes,communication:calculations.flatMap(c=>(c.communication||[]).map(t=>({...t,route:c.route,status:c.status,ref:c.ref}))),notAssessed:[...NOT_ASSESSED],
       review:["Verify jurisdiction-specific raw-material evidence and whole-mixture/bridging data.",
         "No complete classification or final Mexican label/SDS is produced.",
