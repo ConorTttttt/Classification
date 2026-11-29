@@ -52,8 +52,20 @@ Example:
     });
 
 
+
+## Phase 3: acute toxicity and initial label mapping
+Annex 1 §3.1(c)(3) formulas recovered directly from original HWP BodyText/Section1 equation records (HWPTAG_EQEDIT), not inferred from EU rules:
+- Formula 1: 100 / ATE_mix = sum(C_i / ATE_i).
+- Formula 2: (100 - sum(C_unknown)) / ATE_mix = sum(C_i / ATE_i), when unknown concentration exceeds 10%.
+- Category conversion values from §3.1(b)(1): oral 0.5/5/100/500; dermal 5/50/300/1100; gas 10/100/700/4500 ppmV; vapour 0.05/0.5/3/11 mg/L; dust/mist 0.005/0.05/0.5/1.5 mg/L. Some conversion points sit exactly on a more severe classification boundary; preserve the Korean table and apply direct ATE limits rather than forcing the input category.
+- For legacy 1-hour inhalation test data, divide by 2 for gas/vapour or 4 for dust/mist (§3.1(b)(2)). Do not reconvert category-based points.
+- `classifyAcuteMixture({basis:'ingredient_ate',route:'oral',unit:'mg/kg',ingredients:[{percent:10,kind:'ate',ate:50,unit:'mg/kg'},{percent:90,kind:'known_non_toxic',evidenceConfirmed:true}]})` yields ATE 500, category 4. Other kinds: category (string 1–4), unknown. Use explicit route-specific evidence. Unknown concentrations, contribution trace, formula and disclosure flag returned. A negative estimate with unknown toxicity is routed to review as an additional conservative software safeguard, not a separate statutory classification criterion. Positive results with unknown data are marked provisional. No inference of missing route data, no category 5 conversion.
+
+`buildPartialLabel({classifications:[{endpoint:'flammableLiquid',category:'4'},{endpoint:'aspiration',category:'1'}]})` maps Annex 2 §§1.1.6 and 1.2.10, Korean H/P wording, signal-word precedence and exact duplicate P-code removal. It always returns requires_review with complete:false; other endpoints are explicitly unmapped, pictogram IDs use standard GHS mappings pending visual verification of HWP images, contextual wording still requires review. No optional reduction to four pictograms/six precautions, no automatic contextual substitution or complete Section 2 output.
+
+
 ## Not implemented / release blockers
-Acute mixture ATE equations (including unknown toxicity and conversion values), mixed-method skin/eye, automated evidence selection, remaining physical endpoints and raw-data health/environmental assessments, bridging decisions, labels/H/P statements, NICS substance data, exemptions and SDS generation. Review Annex 18 of the Enforcement Rules and NICS lists before production. The source HWP extraction omits certain equations; validate against the original formatted source. No silent EU fallback. This module is not wired into the application UI or production classification pipeline. Independent regulatory review and full regression testing are required before enabling it.
+mixed-method skin/eye, automated evidence selection, remaining physical endpoints and raw-data health/environmental assessments, bridging decisions, remaining label mappings and precedence rules, NICS substance data, exemptions and SDS generation. Review Annex 18 of the Enforcement Rules and NICS lists before production. Acute mixture equation objects recovered directly; raw aquatic equation objects also located but aquatic raw-data integration remains unimplemented. Pictogram images and contextual statements still require verification. No silent EU fallback. This module is not wired into the application UI or production classification pipeline. Independent regulatory review and full regression testing are required before enabling it.
 
 ## Verification
-Run `node verification/test_kr_initial.js`, `node verification/test_kr_mixture.js` or `npm test` (existing runner discovers test_*.js).
+Run `node verification/test_kr_initial.js`, `node verification/test_kr_mixture.js`  `node verification/test_kr_acute.js`, `node verification/test_kr_labels.js` or `npm test` (existing runner discovers test_*.js).
