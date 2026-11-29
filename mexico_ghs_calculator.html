@@ -66,5 +66,6 @@ function calculate(){
  append(el,"h3","Not assessed");for(const n of r.notAssessed)append(el,"p",n);
  for(const n of r.review)append(el,"p",n);
 }
+$("inhForm").onchange=()=>{$("inhConfirmed").checked=false;for(const tr of $("rows").rows){tr.querySelector('[aria-label="Inhalation evidence"]').value="";tr.querySelector('[aria-label="Inhalation ATE"]').value="";tr.querySelector('[aria-label="Exposure hours"]').value="";}};
 $("add").onclick=row;$("calculate").onclick=calculate;row();
 </script></body></html>
