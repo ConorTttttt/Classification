@@ -1,8 +1,9 @@
 'use strict';
 // Partial Annex 2 label mapping; not a complete label generator.
 function createLabels(ruleset){
- const H=Object.freeze({H224:'극인화성 액체 및 증기',H225:'고인화성 액체 및 증기',H226:'인화성 액체 및 증기',H227:'가연성 액체',H304:'삼켜서 기도로 유입되면 치명적일 수 있음',H305:'삼켜서 기도로 유입되면 유해할 수 있음'});
- const P=Object.freeze({
+ const extra=require('./label-health');
+ const H=Object.freeze({...extra.H,H224:'극인화성 액체 및 증기',H225:'고인화성 액체 및 증기',H226:'인화성 액체 및 증기',H227:'가연성 액체',H304:'삼켜서 기도로 유입되면 치명적일 수 있음',H305:'삼켜서 기도로 유입되면 유해할 수 있음'});
+ const P=Object.freeze({...extra.P,
  P210:'열, 고온의 표면, 스파크, 화염 및 그 밖의 점화원으로부터 멀리하시오. 금연',
  P233:'용기를 단단히 밀폐하시오.',P240:'용기와 수용설비를 접지하시오.',
  P241:'방폭형 [전기/환기/조명/…]설비를 사용하시오.',P242:'스파크가 발생하지 않는 도구를 사용하시오.',
@@ -18,7 +19,7 @@ function createLabels(ruleset){
  const flamm4={prevention:['P210','P280'],response:['P370+P378'],storage:['P403'],disposal:['P501']};
  const asp={prevention:[],response:['P301+P310','P331'],storage:['P405'],disposal:['P501']};
  // Pictogram mappings are standard GHS assignments, not visually verified against HWP images.
- const groups={
+ const groups={...extra.groups,
  flammableLiquid:{reference:'Annex 2 §1.1.6',cats:{'1':['위험','H224',['GHS02'],flamm],'2':['위험','H225',['GHS02'],flamm],'3':['경고','H226',['GHS02'],flamm],'4':['경고','H227',[],flamm4]}},
  aspiration:{reference:'Annex 2 §1.2.10',cats:{'1':['위험','H304',['GHS08'],asp],'2':['경고','H305',['GHS08'],asp]}}
  };
@@ -34,11 +35,18 @@ function createLabels(ruleset){
    const mapped=g&&Object.hasOwn(g.cats,c.category)?g.cats[c.category]:null;
    if(!mapped){unmapped.push({endpoint:c.endpoint,category:c.category});continue;}
    const [word,h,p,ps]=mapped;
-   signal.add(word);hazards.push({code:h,text:H[h],endpoint:c.endpoint,reference:g.reference});p.forEach(x=>pictograms.add(x));
+   if(word)signal.add(word);hazards.push({code:h,text:H[h],endpoint:c.endpoint,reference:g.reference,requiresWordingReview:/\(주\d+\)/.test(H[h])});p.forEach(x=>pictograms.add(x));
    Object.keys(codes).forEach(k=>ps[k].forEach(x=>codes[k].add(x)));
   }
+  const removedPictograms=[];
+  if(pictograms.has('GHS07')){
+   const reasons=hazards.filter(x=>['H302','H312','H332','H315','H319','H317','H335','H336','H420'].includes(x.code));
+   const skull=pictograms.has('GHS06'), corrosion=pictograms.has('GHS05'), respiratory=hazards.some(x=>x.code==='H334');
+   const suppressed=reasons.filter(x=>skull||(corrosion&&['H315','H319'].includes(x.code))||(respiratory&&['H315','H319','H317'].includes(x.code)));
+   if(reasons.length&&suppressed.length===reasons.length){pictograms.delete('GHS07');removedPictograms.push({code:'GHS07',reference:'Article 6-2(2)',suppressedFor:suppressed.map(x=>x.code)});}
+  }
   const precautions=Object.fromEntries(Object.entries(codes).map(([k,v])=>[k,[...v].map(code=>({code,text:P[code],requiresWordingReview:/[…/\[\]]/.test(P[code])}))]));
-  return out('requires_review',{mappedCount:hazards.length,unmapped,signalWord:signal.has('위험')?'위험':signal.has('경고')?'경고':null,hazards,pictograms:[...pictograms],pictogramsVisuallyVerified:false,precautions,reason:'Partial label only; other endpoints, pictogram verification, contextual wording and full product assessment required. No optional statement or pictogram reduction applied.'});
+  return out('requires_review',{mappedCount:hazards.length,unmapped,signalWord:signal.has('위험')?'위험':signal.has('경고')?'경고':null,hazards,pictograms:[...pictograms],removedPictograms,pictogramsVisuallyVerified:false,precautions,reason:'Partial label only; other endpoints, pictogram verification, contextual wording and full product assessment required. No optional statement or pictogram reduction applied.'});
  }
  return buildPartialLabel;
 }
