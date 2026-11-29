@@ -17,14 +17,20 @@
     dermal:{unit:"mg/kg",limits:[50,200,1000,2000,5000],points:[5,50,300,1100,2500],
       codes:["H310","H310","H311","H312","H313"]}
   });
+  const INHALATION=Object.freeze({
+    gas:{unit:"ppmV",limits:[100,500,2500,20000],points:[10,100,700,3500],codes:["H330","H330","H331","H332"]},
+    vapour:{unit:"mg/L",limits:[0.5,2,10,20],points:[0.05,0.5,3,11],codes:["H330","H330","H331","H332"]},
+    dust_mist:{unit:"mg/L",limits:[0.05,0.5,1,5],points:[0.005,0.05,0.5,1.5],codes:["H330","H330","H331","H332"]}
+  });
+  const definition=route=>ROUTES[route]||INHALATION[route];
   const HTEXT=Object.freeze({H224:"Líquido y vapores extremadamente inflamables",
     H225:"Líquido y vapores muy inflamables",H226:"Líquido y vapores inflamables",
     H227:"Líquido combustible",H300:"Mortal en caso de ingestión",
     H301:"Tóxico en caso de ingestión",H302:"Nocivo en caso de ingestión",
     H303:"Puede ser nocivo en caso de ingestión",H310:"Mortal en contacto con la piel",
     H311:"Tóxico en contacto con la piel",H312:"Nocivo en contacto con la piel",
-    H313:"Puede ser nocivo en contacto con la piel"});
-  const NOT_ASSESSED=Object.freeze(["Acute inhalation (all forms), Category 5 evidence beyond numeric estimates",
+    H313:"Puede ser nocivo en contacto con la piel",H330:"Mortal si se inhala",H331:"Tóxico si se inhala",H332:"Nocivo si se inhala"});
+  const NOT_ASSESSED=Object.freeze(["Inhalation Category 5, mixed inhalation forms, near-gas vapours and respiratory tract corrosion; Category 5 evidence beyond numeric estimates",
     "Skin corrosion/irritation, eye damage/irritation, sensitisation, mutagenicity, carcinogenicity, reproductive toxicity, STOT, aspiration",
     "All physical classes other than the limited flammable-liquid path",
     "Environmental hazards (NMX Chapter 10), scope exclusions, transport classifications",
@@ -32,29 +38,34 @@
   const number=v=> (typeof v==="number" || typeof v==="string"&&v.trim()!=="") && Number.isFinite(Number(v))?Number(v):null;
   const entered=v=>v!==undefined&&v!==null&&v!=="";
   function category(ate,route){
-    if(!ROUTES[route]||!(ate>0)||!Number.isFinite(ate))return null;
-    const k=ROUTES[route].limits.findIndex(v=>ate<=v);
+    if(!definition(route)||!(ate>0)||!Number.isFinite(ate))return null;
+    const k=definition(route).limits.findIndex(v=>ate<=v);
     return k<0?null:k+1;
   }
   function resolve(raw,route){
     if(!raw||typeof raw!=="object")return {kind:"unknown"};
-    const c=number(raw.category), a=number(raw.ate);
+    const c=number(raw.category); let a=number(raw.ate);
     if(raw.notAcute===true){
       if(entered(raw.ate)||entered(raw.category)||raw.unknown===true)return {kind:"invalid",reason:"Conflicting toxicity evidence"};
       return {kind:"negative",source:"User-declared supporting negative evidence"};
     }
     if(raw.unknown===true&&(entered(raw.ate)||entered(raw.category)))return {kind:"invalid",reason:"Unknown status conflicts with entered data"};
-    if(entered(raw.category)&&(!Number.isInteger(c)||c<1||c>5))return {kind:"invalid",reason:"Invalid category"};
+    if(entered(raw.category)&&(!Number.isInteger(c)||c<1||c>definition(route).limits.length))return {kind:"invalid",reason:"Invalid category"};
     if(entered(raw.ate)){
       if(!(a>0))return {kind:"invalid",reason:"ATE must be positive"};
+      if(INHALATION[route]){
+        const hours=number(raw.hours);
+        if(hours!==1&&hours!==4)return {kind:"invalid",reason:"Inhalation ATE requires a documented 1h or 4h basis"};
+        if(hours===1)a/=route==="dust_mist"?4:2;
+      }
       if(c!==null&&category(a,route)!==c)return {kind:"invalid",reason:"ATE and category disagree"};
-      return {kind:"known",ate:a,category:category(a,route),source:"Entered route-specific ATE"};
+      return {kind:"known",ate:a,category:category(a,route),source:INHALATION[route]&&number(raw.hours)===1?"Entered 1h value converted to 4h (NMX 9.1.2.1)":"Entered route-specific ATE"};
     }
-    if(c!==null)return {kind:"known",ate:ROUTES[route].points[c-1],category:c,source:"NMX Table 31 point estimate"};
+    if(c!==null)return {kind:"known",ate:definition(route).points[c-1],category:c,source:"NMX Table 31 point estimate"};
     return {kind:"unknown"};
   }
   function acute(ingredients,total,route,hold){
-    const def=ROUTES[route], contributions=[], missing=[], excluded=[], issues=[];
+    const def=definition(route), contributions=[], missing=[], excluded=[], issues=[];
     let unknown=Math.max(0,100-total), denominator=0;
     if(unknown>1e-8)missing.push({ingredient:"Unentered formulation balance",pct:unknown,assumption:true});
     ingredients.forEach((i,index)=>{
@@ -65,7 +76,7 @@
       const relevant=pct>=1||v.category===1||v.category===2||raw&&raw.relevantBelow1===true;
       if(!relevant){excluded.push({ingredient:name,pct,reason:"Below relevance threshold (NMX 9.1.3.6.1)"});return;}
       if(v.kind==="unknown"){unknown+=pct;missing.push({ingredient:name,pct});return;}
-      if(v.kind==="negative"||v.category===null){excluded.push({ingredient:name,pct,reason:v.source+"; no numeric Category 1–5 contribution"});return;}
+      if(v.kind==="negative"||v.category===null){excluded.push({ingredient:name,pct,reason:v.source+"; no numeric contribution within implemented categories"});return;}
       const term=pct/v.ate;denominator+=term;
       contributions.push({ingredient:name,pct,ate:v.ate,term,source:v.source});
     });
@@ -96,7 +107,7 @@
   }
   function outcome(c){
     const k=c.category, liquid=c.route==="flammableLiquid";
-    const code=liquid?["H224","H225","H226","H227"][k-1]:ROUTES[c.route].codes[k-1];
+    const code=liquid?["H224","H225","H226","H227"][k-1]:definition(c.route).codes[k-1];
     return {id:c.route,category:k,code,spanish:HTEXT[code],status:"provisional",
       signal:(liquid?k<=2:k<=3)?"Peligro":"Atención",
       pictograms:liquid?(k<=3?["GHS02"]:[]):k<=3?["GHS06"]:k===4?["GHS07"]:[],
@@ -115,6 +126,32 @@
     if(total<=0)issues.push("No positive concentration supplied.");
     const valid=!issues.length;
     const calculations=valid?Object.keys(ROUTES).map(r=>acute(ingredients,total,r,input.otherEvidence===true)):[];
+        const inhalation=input.inhalation||{};
+    const form=inhalation.form;
+    if(valid&&INHALATION[form]){
+      let inhIngredients=ingredients, inhTotal=total;
+      let issue=null;
+      if(form==="gas"){
+        // Gas concentration basis must be supplied independently; never use mass percentages.
+        inhIngredients=ingredients.map(i=>({...i,pct:i.volumePct}));
+        if(inhIngredients.some(i=>number(i.pct)===null||number(i.pct)<0||number(i.pct)>100))
+          issue="Gas calculation requires volume % for every ingredient.";
+        else {
+          inhTotal=inhIngredients.reduce((s,i)=>s+number(i.pct),0);
+          if(inhTotal<=0||inhTotal>100+1e-8)issue="Gas volume percentages must total >0 and ≤100%.";
+        }
+      }
+      if(inhalation.singleFormConfirmed!==true)issue="Confirm single compatible inhalation form and units for all relevant ingredients.";
+      if(ingredients.some(i=>Object.keys(INHALATION).some(k=>k!==form&&i.acute&&i.acute[k]&&Object.keys(i.acute[k]).length)))
+        issue="Mixed inhalation form evidence requires expert review; no cross-form ATE conversion performed.";
+      if(issue)calculations.push({route:form,category:null,status:"evidence_review",ref:"NMX 9.1.2, 9.1.3.6.1",notes:[issue]});
+      else {
+        const result=acute(inhIngredients,inhTotal,form,input.otherEvidence===true);
+        result.ref+="; NMX 9.1.2.1–2";
+        result.notes.push("Only Categories 1–4 have numeric inhalation thresholds/point estimates in NMX Tables 30–31. Review Category 5 and respiratory corrosivity independently.");
+        calculations.push(result);
+      }
+    }else calculations.push({route:"inhalation",category:null,status:"not_assessed",ref:"NMX 9.1.2",notes:["Select the applicable inhalation form and provide compatible evidence."]});
     const physical=flammable(input.product||{});
     calculations.push(physical);
     for(const c of calculations)if(c.issues&&c.issues.length)issues.push(...c.issues);
@@ -125,5 +162,5 @@
         "No complete classification or final Mexican label/SDS is produced.",
         ...(total<100-1e-8?["Incomplete formulation: do not normalise entered concentrations to 100%."]:[])]};
   }
-  return {PROFILE,ROUTES,HTEXT,NOT_ASSESSED,category,classify};
+  return {PROFILE,ROUTES,INHALATION,HTEXT,NOT_ASSESSED,category,classify};
 });
