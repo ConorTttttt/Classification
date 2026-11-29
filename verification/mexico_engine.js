@@ -8,6 +8,7 @@
 })(typeof self!=="undefined"?self:this,function(){
   "use strict";
   const HEALTH=typeof module==="object"&&module.exports?require("./mexico_health.js"):globalThis.MEXICO_HEALTH;
+  const ADVANCED=typeof module==="object"&&module.exports?require("./mexico_advanced_health.js"):globalThis.MEXICO_ADVANCED;
   const PROFILE=Object.freeze({id:"MX-NOM018-2015-NMX019-2011-pilot",
     country:"Mexico", regulation:"NOM-018-STPS-2015", technicalBasis:"NMX-R-019-SCFI-2011",
     ghs:"NMX partially aligned with UN GHS Rev. 3 (2009); NOM partially aligned with Rev. 5",
@@ -32,10 +33,10 @@
     H311:"Tóxico en contacto con la piel",H312:"Nocivo en contacto con la piel",
     H313:"Puede ser nocivo en contacto con la piel",H330:"Mortal si se inhala",H331:"Tóxico si se inhala",H332:"Nocivo si se inhala"});
   const NOT_ASSESSED=Object.freeze(["Inhalation Category 5, mixed inhalation forms, near-gas vapours and respiratory tract corrosion; Category 5 evidence beyond numeric estimates",
-    "Skin corrosion subcategory assignment, eye Category 2B, pH/buffering and specific concentration limits; carcinogenicity, reproductive toxicity, STOT, aspiration",
+    "Skin corrosion subcategory assignment, eye Category 2B, pH/buffering and specific concentration limits; CMR subcategories and specific effect wording, STOT lower-threshold/Category 3 decisions, aspiration Category 2 expert review and separated layers",
     "All physical classes other than the limited flammable-liquid path",
     "Environmental hazards (NMX Chapter 10), scope exclusions, transport classifications",
-    "Whole-mixture acute toxicity data, bridging, specific evidence, final label precedence, P-statements, SDS disclosure"]);
+    "Whole-mixture acute toxicity data, bridging, specific evidence, final label precedence, P-statements, complete SDS disclosure"]);
   const number=v=> (typeof v==="number" || typeof v==="string"&&v.trim()!=="") && Number.isFinite(Number(v))?Number(v):null;
   const entered=v=>v!==undefined&&v!==null&&v!=="";
   function category(ate,route){
@@ -155,12 +156,14 @@
     }else calculations.push({route:"inhalation",category:null,status:"not_assessed",ref:"NMX 9.1.2",notes:["Select the applicable inhalation form and provide compatible evidence."]});
     if(valid&&HEALTH)calculations.push(...HEALTH.calculate(input));
     else if(valid)calculations.push({route:"health",status:"not_assessed",category:null,ref:"NMX §§9.2–9.5",notes:["Health module unavailable."]});
+    if(valid&&ADVANCED)calculations.push(...ADVANCED.calculate(input));
+    else if(valid)calculations.push({route:"advancedHealth",status:"not_assessed",category:null,ref:"NMX §§9.6–9.10",notes:["Advanced health module unavailable."]});
     const physical=flammable(input.product||{});
     calculations.push(physical);
     for(const c of calculations)if(c.issues&&c.issues.length)issues.push(...c.issues);
-    const outcomes=calculations.filter(c=>c.status==="provisional"&&c.category).map(c=>c.code?{id:c.route,category:c.category,code:c.code,spanish:c.spanish,signal:c.signal,pictograms:c.pictograms,status:c.status,ref:c.ref+"; NOM Appendix C"}:outcome(c));
+    const outcomes=calculations.filter(c=>c.status==="provisional"&&c.category).map(c=>c.code?{id:c.route,category:c.category,code:c.code,spanish:c.spanish,signal:c.signal,pictograms:c.pictograms,status:c.status,labelStatus:c.labelStatus,additionalReview:c.additionalReview,ref:c.ref+"; NOM Appendix C"}:outcome(c));
     return {profile:PROFILE,complete:false,valid:!issues.length,totalPct:total,
-      unenteredPct:Math.max(0,100-total),issues,calculations,outcomes,notAssessed:[...NOT_ASSESSED],
+      unenteredPct:Math.max(0,100-total),issues,calculations,outcomes,communication:calculations.flatMap(c=>(c.communication||[]).map(t=>({...t,route:c.route,status:c.status,ref:c.ref}))),notAssessed:[...NOT_ASSESSED],
       review:["Verify jurisdiction-specific raw-material evidence and whole-mixture/bridging data.",
         "No complete classification or final Mexican label/SDS is produced.",
         ...(total<100-1e-8?["Incomplete formulation: do not normalise entered concentrations to 100%."]:[])]};
