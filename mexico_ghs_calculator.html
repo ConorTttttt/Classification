@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mexico GHS mixture screening</title>
+<style>
+body{font:16px system-ui,sans-serif;margin:0;background:#f3f5f7;color:#17283a}main{max-width:1150px;margin:auto;padding:24px}section{background:white;border:1px solid #dce3e8;border-radius:10px;padding:18px;margin:16px 0}h1,h2{margin:0 0 12px}h2{font-size:1.2rem}p{line-height:1.5}.warning{background:#fff4d7;border-color:#e7c57b}table{border-collapse:collapse;width:100%}th,td{padding:8px;text-align:left;border-bottom:1px solid #dce3e8}input,select,button{font:inherit;padding:7px;border:1px solid #aebcc9;border-radius:5px;box-sizing:border-box}input[type=number]{width:100px}input[type=text]{width:150px}button{cursor:pointer;background:#e8eff5}button.primary{background:#175b74;color:white;border-color:#175b74}label{display:inline-block;margin:6px 12px 6px 0}.scroll{overflow-x:auto}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem}small{color:#485f71}a{color:#175b74}
+</style></head><body><main>
+<nav><a href="clp_mixture_calculator.html">EU CLP</a> · <a href="canada_whmis_calculator.html">Canada WHMIS</a> · Mexico GHS</nav>
+<h1>Mexico GHS — mixture screening pilot</h1>
+<p>NOM-018-STPS-2015 / NMX-R-019-SCFI-2011</p>
+<section class="warning"><strong>Limited pilot — not a complete classification, label or SDS.</strong><p>Oral, dermal and single-form inhalation acute toxicity, skin/eye screening, sensitisation, CMR, STOT, aspiration and numerical liquid flammability are partially assessed. Missing outcomes do not indicate safety. Category 5 candidates require evidence review.</p></section>
+<section><h2>Ingredients</h2><p>Enter actual weight percentages. Blank toxicity data means unknown. Select a negative status only when supported by evidence. You may enter less than 100%; the unentered balance is treated as unknown, not rescaled.</p>
+<label>Inhalation form <select id="inhForm"><option value="">Not assessed</option><option value="gas">Gas — ppmV, volume %</option><option value="vapour">Vapour — mg/L, weight %</option><option value="dust_mist">Dust/mist — mg/L, weight %</option></select></label>
+<label><input id="inhConfirmed" type="checkbox"> All relevant inhalation data are compatible with the selected form and units</label>
+<div class="scroll"><table><thead><tr><th>Name</th><th>Weight %</th><th>Oral evidence</th><th>Oral ATE (mg/kg)</th><th>Dermal evidence</th><th>Dermal ATE (mg/kg)</th><th>Volume % (gas)</th><th>Inhalation evidence</th><th>Inhalation ATE</th><th>Exposure hours</th><th>Other health hazards</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><button id="add" type="button">+ Add ingredient</button> <span id="total" aria-live="polite"></span></p>
+<label><input id="other" type="checkbox"> Relevant whole-mixture or bridging evidence exists (hold ingredient health candidates)</label>
+</section>
+<section><h2>Optional environmental assessment — NMX Chapter 10</h2>
+<p>Separate from NOM workplace classifications. Enter weight percentages and NMX-compatible ingredient categories or supported acute test data in each ingredient’s Environmental details. Blank values mean unknown; do not assume M=1.</p>
+<label><input id="envEnabled" type="checkbox"> Assess environmental hazards</label>
+<label><input id="envOther" type="checkbox"> Relevant whole-mixture or bridging aquatic evidence exists</label>
+<label><input id="envSensitive" type="checkbox"> For mixed organisms, common-species data unavailable and most sensitive endpoint confirmed for every test-data ingredient</label>
+<label><input id="envOzone" type="checkbox"> Ozone scope confirmed and Montreal Protocol declarations checked</label>
+</section>
+<section><h2>Finished-product evidence</h2>
+<label>Physical state <select id="state"><option value="">Unknown</option><option value="liquid">Liquid</option><option value="solid">Solid</option><option value="gas">Gas</option></select></label>
+<label>pH <input id="ph" type="number" step="any"></label><label><input id="strong" type="checkbox"> Strong acid/base mixture (requires review)</label><label>Aerosol <select id="aerosol"><option value="">Unknown</option><option value="no">No</option><option value="yes">Yes</option></select></label>
+<label>Homogeneous liquid <select id="homogeneous"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No / separates</option></select></label><label>Kinematic viscosity at 40 °C (mm²/s) <input id="viscosity" type="number" min="0" step="any"></label><label><input id="viscosityEvidence" type="checkbox"> Supported whole-mixture kinematic viscosity at 40 °C</label><br><label>Flash point °C <input id="fp" type="number" step="any"></label>
+<label>Initial boiling point °C <input id="bp" type="number" step="any"></label>
+<label><input id="fpEvidence" type="checkbox"> Supported finished-product flash point and applicable boiling-point data</label>
+</section>
+<button id="calculate" class="primary" type="button">Calculate provisional results</button>
+<section id="results" aria-live="polite"><h2>Results</h2><p>Enter a formulation to start.</p></section>
+<p><a href="docs/mexico_ghs_pilot.md">Sources, input contract and limitations</a></p>
+</main><script src="verification/mexico_health.js"></script><script src="verification/mexico_advanced_health.js"></script><script src="verification/mexico_environment.js"></script><script src="verification/mexico_engine.js"></script><script>
+"use strict";
+const $=id=>document.getElementById(id);
+const options='<option value="">Unknown / ATE only</option><option value="negative">Supported negative evidence</option>'+[1,2,3,4,5].map(k=>'<option value="'+k+'">Category '+k+'</option>').join('');
+const select=(key,label,values)=>'<label>'+label+' <select data-key="'+key+'"><option value="">Unknown</option>'+values.map(k=>'<option value="'+k+'">'+(k==="none"?"Supported negative":k)+'</option>').join('')+'</select></label>';
+const mode=(key)=>select(key,"Treatment",["additive","nonadditive"]);
+const fields=select("skin","Skin",["1","1A","1B","1C","2","3","none"])+mode("skinMode")+select("eye","Eye",["1","2","2A","2B","none"])+mode("eyeMode")+select("skinSens","Skin sensitisation",["1","1A","1B","none"])+select("respSens","Respiratory sensitisation",["1","1A","1B","none"])+select("muta","Mutagenicity",["1","1A","1B","2","none"])+select("carc","Carcinogenicity",["1","1A","1B","2","none"])+select("repro","Reproductive toxicity",["1","1A","1B","2","none"])+select("lactation","Lactation",["1","none"])+select("stotSE","STOT single exposure",["1","2","none"])+select("stotRE","STOT repeated exposure",["1","2","none"])+'<label>SE target organs <input type="text" data-key="stotSEOrgans"></label><label>RE target organs <input type="text" data-key="stotREOrgans"></label>'+select("stotResp","Respiratory irritation",["3","none"])+select("stotNarc","Narcotic effects",["3","none"])+select("asp","Aspiration",["1","2","none"])+'<label><input type="checkbox" data-key="specificEvidence"> Specific concentration or other evidence</label><label><input type="checkbox" data-key="relevantBelow1"> Relevant below 1%</label>';
+const envSelect=(key,label,values)=>'<label>'+label+' <select data-env="'+key+'"><option value="">Unknown</option>'+values.map(k=>'<option value="'+k+'">'+(k==="none"?"Supported negative":k==="data"?"Equation 5 test data":k==="listed"?"Verified Montreal listing":k)+'</option>').join('')+'</select></label>';
+const envFields=envSelect("acute","Aquatic acute",["1","2","3","data","none"])+envSelect("chronic","Aquatic chronic",["1","2","3","4","none"])+
+'<label>Acute M <input type="number" data-env="mAcute" min="1" step="any"></label><label>Chronic M <input type="number" data-env="mChronic" min="1" step="any"></label><label>Acute C(E)L50 mg/L <input type="number" data-env="acuteValue" min="0" step="any"></label>'+
+envSelect("acuteSpecies","Organism basis",["fish","crustacean","algae","mostSensitive"])+
+'<label><input type="checkbox" data-env="acuteDataConfirmed"> Suitable acute endpoint confirmed</label><label><input type="checkbox" data-env="relevantBelow1"> Relevant below 1%</label><label><input type="checkbox" data-env="specificEvidence"> Special environmental evidence</label>'+
+envSelect("ozone","Ozone depletion",["listed","none"]);
+const inhOptions='<option value="">Unknown / ATE only</option><option value="negative">Supported negative</option>'+[1,2,3,4,5].map(k=>'<option value="'+k+'">Category '+k+(k===5?" (review only)":"")+'</option>').join('');
+function row(){
+ const tr=document.createElement("tr");
+ tr.innerHTML='<td><input aria-label="Ingredient name" type="text"></td><td><input aria-label="Weight percent" type="number" min="0" max="100" step="any"></td><td><select aria-label="Oral evidence">'+options+'</select></td><td><input aria-label="Oral ATE" type="number" step="any"></td><td><select aria-label="Dermal evidence">'+options+'</select></td><td><input aria-label="Dermal ATE" type="number" step="any"></td><td><input aria-label="Gas volume percent" type="number" min="0" max="100" step="any"></td><td><select aria-label="Inhalation evidence">'+inhOptions+'</select></td><td><input aria-label="Inhalation ATE" type="number" step="any"></td><td><select aria-label="Exposure hours"><option value="">Unknown</option><option value="4">4h</option><option value="1">1h</option></select></td><td><details><summary>Health details</summary>'+fields+'</details><details><summary>Environmental details</summary>'+envFields+'</details></td><td><button type="button">Remove</button></td>';
+ tr.querySelector("button").onclick=()=>{tr.remove();updateTotal();};
+ tr.oninput=updateTotal;$("rows").append(tr);updateTotal();
+}
+function updateTotal(){const total=[...$("rows").rows].reduce((s,tr)=>s+Number(tr.querySelectorAll("input")[1].value||0),0);$("total").textContent="Entered total: "+total.toFixed(3)+"%";}
+function tox(sel,ate){const out={};if(sel==="negative")out.notAcute=true;else if(sel)out.category=Number(sel);if(ate!=="")out.ate=ate;return out;}
+function input(){
+ return {ingredients:[...$("rows").rows].map(tr=>{const a=tr.querySelectorAll("input"),b=tr.querySelectorAll("select");const health={};for(const e of tr.querySelectorAll("[data-key]"))health[e.dataset.key]=e.type==="checkbox"?e.checked:e.value;const acute={oral:tox(b[0].value,a[2].value),dermal:tox(b[1].value,a[3].value)};const form=$("inhForm").value;if(form){acute[form]=tox(b[2].value,a[5].value);if(b[3].value)acute[form].hours=b[3].value;}const environment={};for(const e of tr.querySelectorAll("[data-env]"))environment[e.dataset.env]=e.type==="checkbox"?e.checked:e.value;return {name:a[0].value,pct:a[1].value,volumePct:a[4].value,acute,health,environment};}),
+ environmental:{enabled:$("envEnabled").checked,otherEvidence:$("envOther").checked,mostSensitiveConfirmed:$("envSensitive").checked,ozoneScopeConfirmed:$("envOzone").checked},otherEvidence:$("other").checked,inhalation:{form:$("inhForm").value,singleFormConfirmed:$("inhConfirmed").checked},product:{state:$("state").value,homogeneous:$("homogeneous").value==="yes",viscosity40:$("viscosity").value,viscosityEvidence:$("viscosityEvidence").checked,pH:$("ph").value,strongAcidBase:$("strong").checked,aerosol:$("aerosol").value===""?null:$("aerosol").value==="yes",flashPoint:$("fp").value,initialBoilingPoint:$("bp").value,flashPointEvidence:$("fpEvidence").checked}};
+}
+function append(parent,tag,text){const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;}
+function calculate(){
+ const el=$("results");el.replaceChildren();append(el,"h2","Provisional results");
+ if(!window.MEXICO){append(el,"p","Mexico engine did not load.");return;}
+ const r=MEXICO.classify(input());
+ append(el,"p","Input status: "+(r.valid?"accepted for screening":"issues require correction")+". Entered: "+r.totalPct+"%; unentered: "+r.unenteredPct+"%.");
+ for(const i of r.issues)append(el,"p",i);
+ for(const o of r.outcomes)append(el,"p",o.id+" — Category "+o.category+" · "+o.code+" "+o.spanish+" · "+(o.signal||"No signal word for this outcome")+" · "+(o.pictograms.join(", ")||"No pictogram for this outcome"));
+ if(!r.outcomes.length)append(el,"p","No provisional positive outcome produced; this is not a negative classification.");
+ for(const c of r.calculations){
+  append(el,"h3",c.route+" — "+c.status);
+  if("ate" in c)append(el,"p","ATE: "+(c.ate===null?"not calculable":Number(c.ate.toPrecision(8))+" "+c.unit)+"; unknown: "+c.unknownPct+"%; "+c.formula+"; numerator "+c.numerator+" / denominator "+c.denominator);
+  if(c.disclosureReview)append(el,"p","Unknown toxicity disclosure requires review.");
+  append(el,"p",c.ref);if(c.category&&c.status==="evidence_review")append(el,"p","Held candidate: Category "+c.category+(c.code?" — "+c.code:""));for(const s of c.steps||[])append(el,"p",s);
+  if(c.labelStatus)append(el,"p","Label threshold status: "+c.labelStatus.replaceAll("_"," "));for(const t of c.communication||[])append(el,"p",t.ingredient+": "+t.pct+"% — "+t.sdsInformation+" (SDS); "+(t.labelStatus||"candidate categories "+t.candidates.join("/")+(t.higherThreshold?" — higher threshold met":" — review lower threshold")));for(const n of c.notes||[])append(el,"p",n);
+  for(const x of c.contributions||[])append(el,"p",x.ingredient+": "+x.pct+"% / "+x.ate+" = "+x.term+" ("+x.source+")");
+  for(const x of c.missing||[])append(el,"p",x.ingredient+": "+x.pct+"% unknown");
+ }
+ append(el,"h3","Not assessed");for(const n of r.notAssessed)append(el,"p",n);
+ for(const n of r.review)append(el,"p",n);
+ const env=r.environmental;
+ if(env&&env.enabled){
+  append(el,"h2","Environmental results — separate NMX Chapter 10 assessment");
+  if(env.note)append(el,"p",env.note);
+  for(const o of env.outcomes)append(el,"p",o.id+" — Category "+o.category+" · "+o.code+" "+o.spanish+" · "+(o.signal||"No signal word")+" · "+(o.pictograms.join(", ")||"No pictogram"));
+  for(const c of env.calculations){
+   append(el,"h3",c.route+" — "+c.status);
+   if(c.status==="evidence_review"&&c.category)append(el,"p","Held candidate: "+c.code+" "+c.spanish);
+   append(el,"p",c.ref);
+   if("tableCategory" in c&&c.tableCategory!==c.annexCategory)append(el,"p","Table candidate: "+(c.tableCategory||"not established")+"; Annex candidate: "+(c.annexCategory||"not established"));
+   for(const s of c.steps||[])append(el,"p",s);
+   for(const x of c.contributions||[])append(el,"p",x.ingredient+": "+x.pct+"%"+(x.category?" · Category "+x.category+" · weighted "+x.weightedPct+"%":""));
+   for(const x of c.missing||[])append(el,"p",x.ingredient+": "+x.pct+"% unknown");
+   if(c.supplementalSpanish)append(el,"p",c.supplementalSpanish);
+   for(const n of c.notes||[])append(el,"p",n);
+  }
+  for(const n of env.notAssessed||[])append(el,"p",n);
+ }
+}
+$("inhForm").onchange=()=>{$("inhConfirmed").checked=false;for(const tr of $("rows").rows){tr.querySelector('[aria-label="Inhalation evidence"]').value="";tr.querySelector('[aria-label="Inhalation ATE"]').value="";tr.querySelector('[aria-label="Exposure hours"]').value="";}};
+$("add").onclick=row;$("calculate").onclick=calculate;row();
+</script></body></html>
