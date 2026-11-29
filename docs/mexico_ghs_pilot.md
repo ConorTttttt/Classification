@@ -30,3 +30,22 @@ Input contract: classify({ingredients:[{name,pct,acute:{oral:{ate,category,notAc
 5. Independent regulatory review, complete boundary fixtures and browser workflow tests before enabling any production/compliance claim.
 
 Test: npm test auto-discovers verification/test_mexico.js. Existing tests remain unchanged. No completeness or negative classification claim follows from missing outcomes.
+
+
+## Phase 2 — inhalation and initial additional health hazards
+
+The original phase 1 implementation summary and roadmap above are historical. The current pilot also loads `verification/mexico_health.js` and `verification/test_mexico_health.js`.
+
+| Endpoint | Technical basis | Implemented |
+| --- | --- | --- |
+| Inhalation | NMX 9.1.2, Tables 30–31, printed pp.93, 95, 100 | Gas (ppmV, volume %); vapour and dust/mist (mg/L, weight %). 1h experimental data divided by 2 for gas/vapour or 4 for dust/mist. NMX gas Cat 4 point estimate is **3500**, not CLP 4500. |
+| Skin | NMX 9.2.3.8, Tables 35–37, pp.115–118; Annex A2.18 | Generic Cat 1 at additive sum ≥5%; Cat 2 at 10 × Cat 1 + Cat 2 ≥10%; Cat 3 at weighted sum ≥1% or weighted sum plus Cat 3 ≥10%; separately assessed non-additive ingredient triggers. Figure 22's inconsistent 20% Cat 2 threshold is flagged; table and annex are followed provisionally. |
+| Eye | NMX 9.3.4.3, Tables 38–40 pp.133–136; Annex A2.19 | Combined skin-corrosive and eye Cat 1 concentrations counted once per ingredient; ≥3% Cat 1, weighted sum ≥10% Cat 2A. Non-additive corrosive ≥1%. Non-additive irritation and additive 2B-driven irritation held for review due to inconsistent 2A/2B text in Annex A2.19. |
+| Sensitisation | NMX 9.4.2.3, Table 43 p.150 | Individual ingredient thresholds; skin 1/1B ≥1%, 1A ≥0.1%; respiratory 1/1B ≥1% solid/liquid or ≥0.2% gas; 1A ≥0.1%. No summation. Generic Cat 1 candidate, not final subcategory. |
+| Mutagenicity | NMX 9.5.3, Table 45 | Individual Cat 1 ≥0.1%, Cat 2 ≥1%. Cat 1 candidate supersedes Cat 2. No summation; route and exact subcategory require review. |
+
+Inputs added: `inhalation:{form:"gas"|"vapour"|"dust_mist",singleFormConfirmed:true}`; ingredient `volumePct`; `acute[form]:{category,ate,hours,notAcute,unknown,relevantBelow1}`; `health:{skin,eye,skinMode,eyeMode,skinSens,respSens,muta,specificEvidence,relevantBelow1}`; product `pH,strongAcidBase,state`. Health modes must be explicitly additive/nonadditive for classified skin/eye ingredients. "none" is supported negative evidence; blank is unknown. Skin-corrosive ingredients require an eye treatment mode even if eye classification is blank. Use mass % for solids/liquids, volume % for gas health calculations. Gas screening currently also requires a valid weight-percent table because the oral/dermal engine validates that table. Do not infer missing volume percentages from mass percentages.
+
+Only a single compatible inhalation form is evaluated at a time; mixed forms, near-gas vapours, inhalation Cat 5, respiratory tract corrosion and unit conversions beyond specified 1h to 4h conversion need review. Numeric inhalation Cat 5 is not assigned because Tables 30–31 contain no numeric inhalation Cat 5 thresholds/point estimates. Unknown balance continues to be included provisionally. Extreme pH or declared strong acid/base, specific evidence and whole-mixture/bridging evidence hold relevant generic candidates. Corrosive ingredients below 1% are conservatively included in additive screening; confirm relevance with evidence. Eye 2B input is accepted but automatic H320 is not released. No complete classification or final combined label is produced.
+
+Next: carcinogenicity, reproductive toxicity/lactation (distinguish disclosure and label thresholds in Tables 47/49 and accompanying clauses), STOT, aspiration, environmental hazards, complete pH/SCL/bridging pathways and regulatory review. Phase 2 tests are auto-discovered by npm test; both Mexico suites passed 130 assertions in an isolated JS harness. Full repository CI and actual browser tests still need verification.
