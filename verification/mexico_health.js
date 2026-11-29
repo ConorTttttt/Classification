@@ -38,7 +38,7 @@
      ...(overallHold?["Confirm physical state, valid concentration basis, and absence of overriding mixture/bridging evidence."]:[])]});
   }
   function assessSurface(key){
-   const skin=key==="skin", ref=skin?"NMX 9.2.3.8; Tables 35–36; Annex A2.22":"NMX 9.3.4.3; Tables 38–39; Annex A2.23";
+   const skin=key==="skin", ref=skin?"NMX 9.2.3.8; Tables 35–36; Annex A2.18":"NMX 9.3.4.3; Tables 38–39; Annex A2.19";
    let s1=0,s2=0,s3=0,na1=false,na2=false,hold=phReview,has2B=false;
    const steps=[],notes=[],missing=[];
    for(const {i,name,pct} of entries){
@@ -67,7 +67,7 @@
    let category=null;
    if(skin){
     category=na1||ge(s1,5)?"1":na2||ge(weighted,10)?"2":ge(weighted,1)||ge(weighted+s3,10)?"3":null;
-    if(category==="2"&&s2>=10&&s2<20)notes.push("Table 35 and Annex A2.22 use 10%; Figure 22 contains a conflicting 20% entry. Table-based provisional result.");
+    if(category==="2"&&s2>=10&&s2<20)notes.push("Table 35 and Annex A2.18 use 10%; Figure 22 contains a conflicting 20% entry. Table-based provisional result.");
     if(category==="1")notes.push("Generic Category 1 only; NMX Table 35 does not supply mixture 1A/1B/1C subcategory rules.");
    }else{
     category=na1||ge(s1,3)?"1":na2||ge(weighted,10)?"2A":null;
