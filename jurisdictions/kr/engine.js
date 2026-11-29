@@ -81,4 +81,4 @@ function createKoreanEngine() {
   return Object.freeze({...require('./mixture')(ruleset),ruleset,classifyFlammableLiquid,classifyAcuteATE,classifySkinAdditive:input=>additiveAssessment(input,'skin'),classifyEyeAdditive:input=>additiveAssessment(input,'eye')});
 }
 const baseEngine = createKoreanEngine();
-module.exports = Object.freeze({...baseEngine, classifyAcuteMixture:require('./acute')(baseEngine), buildPartialLabel:require('./labels')(baseEngine.ruleset)});
+module.exports = Object.freeze({...baseEngine, classifyAcuteMixture:require('./acute')(baseEngine), buildPartialLabel:require('./labels')(baseEngine.ruleset), calculateMFactor:require('./mfactor')(baseEngine.ruleset)});
